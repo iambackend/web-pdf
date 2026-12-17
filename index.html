@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Squish — Private PDF Compressor</title>
+  <meta name="description" content="Compress PDF files right in your browser. Nothing is uploaded: your files never leave your device.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%235b5bf7'/><path d='M10 9h8l5 5v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z' fill='white'/><path d='M12 17h8M12 21h5' stroke='%235b5bf7' stroke-width='2' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M10 9h8l5 5v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z" fill="#fff"/><path d="M12 17h8M12 21h5" stroke-width="2" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-name">Squish</span>
+    </div>
+    <span class="privacy-pill" title="All processing happens in your browser">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/></svg>
+      Files never leave your device
+    </span>
+  </header>
+
+  <main class="container">
+    <section class="hero" id="hero">
+      <h1>Compress PDFs, privately.</h1>
+      <p class="lead">Shrink PDFs in your browser. Nothing is uploaded and there's no sign-up.</p>
+    </section>
+
+    <!-- Step 1: drop zone -->
+    <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a PDF file">
+      <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+      <div class="dz-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      </div>
+      <div class="dz-title">Drop a PDF here</div>
+      <div class="dz-sub">or <span class="link">browse files</span></div>
+      <div class="dz-error" id="dz-error" hidden></div>
+    </section>
+
+    <!-- Step 2: file + options -->
+    <section id="workspace" class="workspace" hidden>
+      <div class="card file-card">
+        <canvas id="thumb" class="thumb" width="0" height="0" aria-hidden="true"></canvas>
+        <div class="file-meta">
+          <div class="file-name" id="file-name">document.pdf</div>
+          <div class="file-sub"><span id="file-size">—</span> · <span id="file-pages">—</span></div>
+        </div>
+        <button class="btn ghost small" id="change-file" type="button">Change file</button>
+      </div>
+
+      <div class="card options-card">
+        <div class="segmented" role="tablist" aria-label="Compression mode">
+          <button role="tab" class="seg active" data-mode="preset" aria-selected="true">Preset</button>
+          <button role="tab" class="seg" data-mode="target" aria-selected="false">Target size</button>
+        </div>
+
+        <!-- Presets -->
+        <div id="mode-preset" class="mode-panel">
+          <div class="presets" id="presets" role="radiogroup" aria-label="Compression level"></div>
+        </div>
+
+        <!-- Target size -->
+        <div id="mode-target" class="mode-panel" hidden>
+          <label class="field-label" for="target-value">Make the file no bigger than</label>
+          <div class="target-row">
+            <input id="target-value" type="number" min="1" step="any" inputmode="decimal" value="1">
+            <select id="target-unit" aria-label="Unit">
+              <option value="1024">KB</option>
+              <option value="1048576" selected>MB</option>
+            </select>
+          </div>
+          <div class="chips" id="target-chips"></div>
+          <label class="check">
+            <input type="checkbox" id="allow-raster" checked>
+            <span>If needed, flatten pages to images to reach the size <em class="muted">(text won't be selectable)</em></span>
+          </label>
+        </div>
+
+        <details class="advanced" id="advanced">
+          <summary>
+            <span>Advanced settings</span>
+            <span class="badge" id="custom-badge" hidden>Custom</span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="adv-grid">
+            <div class="field full">
+              <span class="field-label">Engine</span>
+              <div class="segmented small" id="engine-seg">
+                <button class="seg active" data-engine="gs" type="button">Optimize <small>keeps text</small></button>
+                <button class="seg" data-engine="raster" type="button">Rasterize <small>pages → images</small></button>
+              </div>
+            </div>
+
+            <div class="field" data-for="dpi">
+              <label class="field-label" for="opt-dpi">Image resolution <output id="out-dpi"></output></label>
+              <input type="range" id="opt-dpi" min="36" max="400" step="1">
+              <div class="hint">Images above this DPI are downsampled.</div>
+            </div>
+
+            <div class="field" data-for="quality">
+              <label class="field-label" for="opt-quality">JPEG quality <output id="out-quality"></output></label>
+              <input type="range" id="opt-quality" min="5" max="100" step="1">
+              <div class="hint">Lower means smaller files, with more artifacts.</div>
+            </div>
+
+            <div class="field gs-only">
+              <label class="field-label" for="opt-method">Downsampling method</label>
+              <select id="opt-method">
+                <option value="Bicubic">Bicubic (best quality)</option>
+                <option value="Average">Average</option>
+                <option value="Subsample">Subsample (fastest)</option>
+              </select>
+            </div>
+
+            <div class="field gs-only">
+              <label class="field-label" for="opt-threshold">Downsample only if above <output id="out-threshold"></output></label>
+              <input type="range" id="opt-threshold" min="1" max="2" step="0.05">
+              <div class="hint">Multiple of the target resolution.</div>
+            </div>
+
+            <div class="field gs-only">
+              <label class="field-label" for="opt-mono">Black &amp; white image resolution <output id="out-mono"></output></label>
+              <input type="range" id="opt-mono" min="100" max="600" step="10">
+            </div>
+
+            <div class="field gs-only">
+              <label class="field-label" for="opt-profile">Ghostscript base profile</label>
+              <select id="opt-profile">
+                <option value="default">Default</option>
+                <option value="screen">Screen</option>
+                <option value="ebook">eBook</option>
+                <option value="printer">Printer</option>
+                <option value="prepress">Prepress</option>
+              </select>
+            </div>
+
+            <div class="field gs-only">
+              <label class="field-label" for="opt-compat">PDF version</label>
+              <select id="opt-compat">
+                <option value="1.4">1.4 (widest compatibility)</option>
+                <option value="1.5">1.5</option>
+                <option value="1.7">1.7</option>
+              </select>
+            </div>
+
+            <div class="field toggles full">
+              <label class="check"><input type="checkbox" id="opt-grayscale"><span>Convert to grayscale</span></label>
+              <label class="check gs-only"><input type="checkbox" id="opt-chroma"><span>Chroma subsampling <em class="muted">(smaller color images)</em></span></label>
+              <label class="check gs-only"><input type="checkbox" id="opt-lossless"><span>Lossless images <em class="muted">(no JPEG)</em></span></label>
+              <label class="check gs-only"><input type="checkbox" id="opt-subset"><span>Subset embedded fonts</span></label>
+            </div>
+          </div>
+          <div class="adv-footer">
+            <span class="muted small-text" id="target-auto-note" hidden>In target-size mode, resolution and quality are picked automatically.</span>
+            <button class="btn ghost small" id="reset-adv" type="button">Reset to preset</button>
+          </div>
+        </details>
+
+        <div class="actions">
+          <button class="btn primary big" id="compress-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+            Compress PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="card progress-card" id="progress-card" hidden>
+        <div class="progress-head">
+          <div>
+            <div class="progress-title" id="progress-title">Working…</div>
+            <div class="progress-sub muted" id="progress-sub"></div>
+          </div>
+          <button class="btn ghost small" id="cancel-btn" type="button">Cancel</button>
+        </div>
+        <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+      </div>
+
+      <!-- Error -->
+      <div class="card error-card" id="error-card" hidden role="alert">
+        <strong>Something went wrong.</strong>
+        <span id="error-text"></span>
+      </div>
+
+      <!-- Result -->
+      <div class="card result-card" id="result-card" hidden>
+        <div class="result-top">
+          <div class="saving" id="saving-ring">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.9" class="ring-bg"/>
+              <circle cx="18" cy="18" r="15.9" class="ring-fg" id="ring-fg" stroke-dasharray="0 100"/>
+            </svg>
+            <div class="saving-text"><span id="saving-pct">0%</span><small>smaller</small></div>
+          </div>
+          <div class="result-info">
+            <div class="sizes">
+              <span class="size-old" id="size-old">—</span>
+              <svg viewBox="0 0 24 24" class="arrow" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+              <span class="size-new" id="size-new">—</span>
+            </div>
+            <div class="result-note muted" id="result-note"></div>
+            <div class="result-actions">
+              <a class="btn primary" id="download-btn" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></svg>
+                <span id="download-label">Download</span>
+              </a>
+              <button class="btn ghost" id="again-btn" type="button">Adjust &amp; retry</button>
+            </div>
+          </div>
+        </div>
+        <details class="attempts" id="attempts" hidden>
+          <summary>Search details</summary>
+          <ol id="attempts-list"></ol>
+        </details>
+      </div>
+
+      <!-- Preview -->
+      <div class="card preview-card" id="preview-card" hidden>
+        <div class="preview-head">
+          <h2>Compare</h2>
+          <div class="preview-controls">
+            <div class="pager">
+              <button class="icon-btn" id="prev-page" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+              <span id="page-indicator">1 / 1</span>
+              <button class="icon-btn" id="next-page" type="button" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+            </div>
+            <div class="segmented small" id="zoom-seg">
+              <button class="seg active" data-zoom="1" type="button">Fit</button>
+              <button class="seg" data-zoom="2" type="button">2×</button>
+              <button class="seg" data-zoom="4" type="button">4×</button>
+            </div>
+          </div>
+        </div>
+        <div class="compare">
+          <figure>
+            <figcaption>Original</figcaption>
+            <div class="pane" id="pane-a"><canvas id="canvas-a"></canvas></div>
+          </figure>
+          <figure>
+            <figcaption>Compressed</figcaption>
+            <div class="pane" id="pane-b"><canvas id="canvas-b"></canvas></div>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Everything runs in your browser. Your PDF is never uploaded. The only network requests load open-source libraries from jsDelivr.</p>
+    <p class="muted">Built with <a href="https://ghostscript.com/" target="_blank" rel="noopener">Ghostscript</a> (AGPL, compiled to WebAssembly), <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a> and <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>.</p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
